@@ -678,6 +678,7 @@ void KeyState::init()
   memset(&m_syntheticKeys, 0, sizeof(m_syntheticKeys));
   memset(&m_keyClientData, 0, sizeof(m_keyClientData));
   memset(&m_serverKeys, 0, sizeof(m_serverKeys));
+  memset(&m_physicalServerKeys, 0, sizeof(m_physicalServerKeys));
 }
 
 void KeyState::onKey(KeyButton button, bool down, KeyModifierMask newState)
@@ -750,6 +751,7 @@ void KeyState::updateKeyState()
   memset(&m_syntheticKeys, 0, sizeof(m_syntheticKeys));
   memset(&m_keyClientData, 0, sizeof(m_keyClientData));
   memset(&m_serverKeys, 0, sizeof(m_serverKeys));
+  memset(&m_physicalServerKeys, 0, sizeof(m_physicalServerKeys));
   m_activeModifiers.clear();
 
   // get the current keyboard state
@@ -808,6 +810,10 @@ void KeyState::fakeKeyDown(KeyID id, KeyModifierMask mask, KeyButton serverID, c
     return;
   }
 
+  if (fakePhysicalKeyDown(serverID)) {
+    return;
+  }
+
   Keystrokes keys;
   ModifierToKeys oldActiveModifiers = m_activeModifiers;
   const deskflow::KeyMap::KeyItem *keyItem =
@@ -848,6 +854,14 @@ bool KeyState::fakeKeyRepeat(KeyID id, KeyModifierMask mask, int32_t count, KeyB
   KeyButton oldLocalID = m_serverKeys[serverID];
   if (oldLocalID == 0) {
     return false;
+  }
+
+  // a physical key repeats itself, whatever character it makes here
+  if (m_physicalServerKeys[serverID]) {
+    Keystrokes keys;
+    keys.push_back(Keystroke(oldLocalID, true, true, m_keyClientData[oldLocalID]));
+    fakeKeys(keys, count);
+    return true;
   }
 
   // get keys for key repeat
@@ -911,7 +925,8 @@ bool KeyState::fakeKeyUp(KeyButton serverID)
   // note keys down
   --m_keys[localID];
   --m_syntheticKeys[localID];
-  m_serverKeys[serverID] = 0;
+  m_serverKeys[serverID & kButtonMask] = 0;
+  m_physicalServerKeys[serverID & kButtonMask] = false;
 
   // check if this is a modifier
   auto i = m_activeModifiers.begin();
@@ -951,6 +966,7 @@ void KeyState::fakeAllKeysUp()
   }
   fakeKeys(keys, 1);
   memset(&m_serverKeys, 0, sizeof(m_serverKeys));
+  memset(&m_physicalServerKeys, 0, sizeof(m_physicalServerKeys));
   m_activeModifiers.clear();
   m_mask = pollActiveModifiers();
 }
@@ -1054,6 +1070,64 @@ void KeyState::addCombinationEntries()
       ++i;
     }
   }
+}
+
+void KeyState::setPhysicalKeys(bool enabled)
+{
+  m_isPhysicalKeysEnabled = enabled;
+  LOG_INFO("physical keys are %s", enabled ? "enabled" : "disabled");
+}
+
+void KeyState::setServerKeyCodes(deskflow::KeyCodeSet keyCodes)
+{
+  if (keyCodes != m_serverKeyCodes) {
+    LOG_DEBUG("server key codes: %s", deskflow::keyCodeSetName(keyCodes));
+  }
+  m_serverKeyCodes = keyCodes;
+  m_isUserWarnedAboutKeyCodes = false;
+}
+
+bool KeyState::mapPhysicalKey(KeyButton, deskflow::KeyCodeSet, KeyButton &, uint32_t &) const
+{
+  return false;
+}
+
+bool KeyState::fakePhysicalKeyDown(KeyButton serverID)
+{
+  if (!m_isPhysicalKeysEnabled) {
+    return false;
+  }
+
+  if (m_serverKeyCodes == deskflow::KeyCodeSet::Unknown) {
+    if (!m_isUserWarnedAboutKeyCodes) {
+      LOG_WARN("physical keys: the server does not say which key codes it sends, typing characters instead");
+      m_isUserWarnedAboutKeyCodes = true;
+    }
+    return false;
+  }
+
+  KeyButton localID = 0;
+  uint32_t clientData = 0;
+  if (!mapPhysicalKey(serverID, m_serverKeyCodes, localID, clientData)) {
+    LOG_VERBOSE("physical keys: no local key for server key 0x%03x, typing the character", serverID);
+    return false;
+  }
+  localID &= kButtonMask;
+  if (localID == 0) {
+    return false;
+  }
+
+  LOG_VERBOSE("physical key down: server 0x%03x -> local 0x%03x", serverID, localID);
+  ++m_keys[localID];
+  ++m_syntheticKeys[localID];
+  m_keyClientData[localID] = clientData;
+  m_serverKeys[serverID] = localID;
+  m_physicalServerKeys[serverID] = true;
+
+  Keystrokes keys;
+  keys.push_back(Keystroke(localID, true, false, clientData));
+  fakeKeys(keys, 1);
+  return true;
 }
 
 void KeyState::fakeKeys(const Keystrokes &keys, uint32_t count)

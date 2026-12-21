@@ -167,6 +167,9 @@ protected:
   void getKeyMap(deskflow::KeyMap &keyMap) override;
   void fakeKey(const Keystroke &keystroke) override;
   KeyModifierMask &getActiveModifiersRValue() override;
+  bool mapPhysicalKey(
+      KeyButton serverButton, deskflow::KeyCodeSet serverKeyCodes, KeyButton &localButton, uint32_t &clientData
+  ) const override;
 
 private:
   using GroupList = std::vector<HKL>;

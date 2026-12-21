@@ -67,6 +67,8 @@ add_library(${lib_name} STATIC ${PLATFORM_CODE}
   OptionTypes.h
   PacketStreamFilter.cpp
   PacketStreamFilter.h
+  PhysicalKeys.cpp
+  PhysicalKeys.h
   PlatformComputer.cpp
   PlatformComputer.h
   ProtocolTypes.cpp

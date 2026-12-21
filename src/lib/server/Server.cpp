@@ -16,6 +16,7 @@
 #include "deskflow/IPlatformComputer.h"
 #include "deskflow/OptionTypes.h"
 #include "deskflow/PacketStreamFilter.h"
+#include "deskflow/PhysicalKeys.h"
 #include "deskflow/ProtocolTypes.h"
 #include "deskflow/StreamChunker.h"
 #include "deskflow/ipc/CoreIpc.h"
@@ -1076,6 +1077,11 @@ void Server::sendOptions(BaseClientProxy *client) const
       optionsList.push_back(static_cast<uint32_t>(optionValue));
     }
   }
+
+  // tell the client which physical key codes our key events carry, so that it
+  // can press the same keys instead of typing the same characters
+  optionsList.push_back(kOptionServerKeyCodes);
+  optionsList.push_back(static_cast<uint32_t>(deskflow::localKeyCodeSet()));
 
   // send the options
   client->resetOptions();

@@ -21,6 +21,14 @@
 #define VK_XBUTTON2 0x06
 #endif
 
+namespace {
+
+// set in a keystroke's client data when the key is pressed by its scan code,
+// so that Windows applies the layout that is active on this computer
+constexpr uint32_t kPhysicalKeyFlag = 0x80000000u;
+
+} // namespace
+
 //
 // MSWindowsKeyState
 //
@@ -1162,6 +1170,27 @@ void MSWindowsKeyState::getKeyMap(deskflow::KeyMap &keyMap)
   ActivateKeyboardLayout(activeLayout, 0);
 }
 
+bool MSWindowsKeyState::mapPhysicalKey(
+    KeyButton serverButton, deskflow::KeyCodeSet serverKeyCodes, KeyButton &localButton, uint32_t &clientData
+) const
+{
+  const KeyButton scanCode = deskflow::translateKeyCode(serverButton, serverKeyCodes, deskflow::KeyCodeSet::Win32);
+  if (scanCode == 0) {
+    return false;
+  }
+
+  // the virtual key is only for the logs: with KEYEVENTF_SCANCODE windows
+  // works it out itself, from the layout of the window that has the focus
+  const HKL layout = GetKeyboardLayout(GetWindowThreadProcessId(GetForegroundWindow(), nullptr));
+  const UINT scan = static_cast<UINT>(scanCode);
+  const UINT scanWithPrefix = (scan & 0x100u) ? (0xE000u | (scan & 0xFFu)) : scan;
+  const UINT vk = MapVirtualKeyExW(scanWithPrefix, MAPVK_VSC_TO_VK_EX, layout);
+
+  localButton = scanCode;
+  clientData = kPhysicalKeyFlag | (vk & 0xFFFFu);
+  return true;
+}
+
 void MSWindowsKeyState::fakeKey(const Keystroke &keystroke)
 {
   switch (keystroke.m_type) {
@@ -1184,6 +1213,16 @@ void MSWindowsKeyState::fakeKey(const Keystroke &keystroke)
 
     if (keystroke.m_data.m_button.m_press == false)
       flags |= KEYEVENTF_KEYUP;
+
+    // a physical key from the server: send the scan code alone and let
+    // windows turn it into a key with the layout active here
+    if ((keystroke.m_data.m_button.m_client & kPhysicalKeyFlag) != 0) {
+      flags |= KEYEVENTF_SCANCODE;
+      if (scanCode & 0x100)
+        flags |= KEYEVENTF_EXTENDEDKEY;
+      m_desks->fakeKeyEvent(vk, static_cast<WORD>(scanCode & 0xFF), flags, keystroke.m_data.m_button.m_repeat);
+      break;
+    }
 
     // special handling of VK_SNAPSHOT
     if (vk == VK_SNAPSHOT)

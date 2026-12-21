@@ -42,6 +42,7 @@ public:
     inline static const auto YScrollScale = QStringLiteral("client/yScrollScale");
     inline static const auto XScrollScale = QStringLiteral("client/xScrollScale");
     inline static const auto LanguageSync = QStringLiteral("client/languageSync");
+    inline static const auto PhysicalKeys = QStringLiteral("client/physicalKeys");
     inline static const auto RemoteHost = QStringLiteral("client/remoteHost");
     inline static const auto RecentRemoteHosts = QStringLiteral("client/recentRemoteHosts");
     inline static const auto XdpClipboardRetried = QStringLiteral("client/xdpClipboardRetried");
@@ -278,6 +279,7 @@ private:
     , Client::InvertYScroll
     , Client::InvertXScroll
     , Client::LanguageSync
+    , Client::PhysicalKeys
     , Client::RemoteHost
     , Client::RecentRemoteHosts
     , Client::YScrollScale
@@ -354,6 +356,7 @@ private:
     , Client::InvertYScroll
     , Client::InvertXScroll
     , Client::LanguageSync
+    , Client::PhysicalKeys
     , Client::XdpClipboardRetried
     , Log::ToFile
     , Log::GuiDebug

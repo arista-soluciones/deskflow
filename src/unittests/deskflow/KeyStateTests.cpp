@@ -54,6 +54,18 @@ public:
     m_faked.push_back(keystroke);
   }
 
+  //! Translates like a windows client, with the real table
+  bool mapPhysicalKey(
+      KeyButton serverButton, deskflow::KeyCodeSet serverKeyCodes, KeyButton &localButton, uint32_t &clientData
+  ) const override
+  {
+    localButton = deskflow::translateKeyCode(serverButton, serverKeyCodes, deskflow::KeyCodeSet::Win32);
+    clientData = kPhysicalClientData;
+    return localButton != 0;
+  }
+
+  static constexpr uint32_t kPhysicalClientData = 0x1234;
+
   int countStrokes(Keystroke::KeyType type) const
   {
     return static_cast<int>(std::count_if(m_faked.begin(), m_faked.end(), [type](const Keystroke &k) {
@@ -85,6 +97,11 @@ void buildTwoGroupKeyMap(deskflow::KeyMap &keyMap, KeyID enKey, KeyID thKey, Key
 constexpr KeyID kLatinA = 'a';
 constexpr KeyID kThaiFoFan = 0x0e1f; // ฟ, the same physical key as 'a' on a thai layout
 constexpr KeyButton kSharedButton = 1;
+
+// a linux server sends xkb keycodes (evdev + 8); a windows client presses scan codes
+constexpr KeyButton kXkbA = 30 + 8;     // KEY_A
+constexpr KeyButton kWin32A = 0x1E;     // scan code of A
+constexpr KeyButton kXkbMute = 113 + 8; // KEY_MUTE: not in the table, stays a character
 
 } // namespace
 
@@ -250,6 +267,115 @@ void KeyStateTests::fakeKeyDown_langSyncDisabled_keepsLocalGroup()
   // the local layout must be left alone, but the key itself is still pressed by position
   QCOMPARE(keyState.countStrokes(deskflow::KeyMap::Keystroke::KeyType::Group), 0);
   QVERIFY(keyState.countStrokes(deskflow::KeyMap::Keystroke::KeyType::Button) > 0);
+  QCOMPARE(keyState.m_faked.front().m_data.m_button.m_button, kSharedButton);
+}
+
+void KeyStateTests::fakeKeyDown_physicalKeys_pressesSamePhysicalKey()
+{
+  MockEventQueue eventQueue;
+  deskflow::KeyMap keyMap;
+  buildTwoGroupKeyMap(keyMap, kLatinA, kThaiFoFan, kSharedButton);
+
+  RecordingKeyState keyState(&eventQueue, keyMap, {"en"}, false);
+  keyState.setPhysicalKeys(true);
+  keyState.setServerKeyCodes(deskflow::KeyCodeSet::Xkb);
+  keyState.fakeKeyDown(kLatinA, 0, kXkbA, "en");
+
+  QCOMPARE(keyState.m_faked.size(), size_t{1});
+  const auto &stroke = keyState.m_faked.front().m_data.m_button;
+  QCOMPARE(stroke.m_button, kWin32A);
+  QVERIFY(stroke.m_press);
+  QVERIFY(!stroke.m_repeat);
+  QCOMPARE(stroke.m_client, RecordingKeyState::kPhysicalClientData);
+  QVERIFY(keyState.isKeyDown(kWin32A));
+}
+
+void KeyStateTests::fakeKeyRepeat_physicalKeys_repeatsSameKey()
+{
+  MockEventQueue eventQueue;
+  deskflow::KeyMap keyMap;
+  buildTwoGroupKeyMap(keyMap, kLatinA, kThaiFoFan, kSharedButton);
+
+  RecordingKeyState keyState(&eventQueue, keyMap, {"en"}, false);
+  keyState.setPhysicalKeys(true);
+  keyState.setServerKeyCodes(deskflow::KeyCodeSet::Xkb);
+  keyState.fakeKeyDown(kLatinA, 0, kXkbA, "en");
+  keyState.m_faked.clear();
+
+  QVERIFY(keyState.fakeKeyRepeat(kLatinA, 0, 3, kXkbA, "en"));
+
+  QCOMPARE(keyState.m_faked.size(), size_t{3});
+  for (const auto &k : keyState.m_faked) {
+    QCOMPARE(k.m_data.m_button.m_button, kWin32A);
+    QVERIFY(k.m_data.m_button.m_press);
+    QVERIFY(k.m_data.m_button.m_repeat);
+  }
+}
+
+void KeyStateTests::fakeKeyUp_physicalKeys_releasesSameKey()
+{
+  MockEventQueue eventQueue;
+  deskflow::KeyMap keyMap;
+  buildTwoGroupKeyMap(keyMap, kLatinA, kThaiFoFan, kSharedButton);
+
+  RecordingKeyState keyState(&eventQueue, keyMap, {"en"}, false);
+  keyState.setPhysicalKeys(true);
+  keyState.setServerKeyCodes(deskflow::KeyCodeSet::Xkb);
+  keyState.fakeKeyDown(kLatinA, 0, kXkbA, "en");
+  keyState.m_faked.clear();
+
+  QVERIFY(keyState.fakeKeyUp(kXkbA));
+
+  QCOMPARE(keyState.m_faked.size(), size_t{1});
+  QCOMPARE(keyState.m_faked.front().m_data.m_button.m_button, kWin32A);
+  QVERIFY(!keyState.m_faked.front().m_data.m_button.m_press);
+  QVERIFY(!keyState.isKeyDown(kWin32A));
+
+  // the key is up: a late repeat is ignored
+  QVERIFY(!keyState.fakeKeyRepeat(kLatinA, 0, 1, kXkbA, "en"));
+}
+
+void KeyStateTests::fakeKeyDown_physicalKeysDisabled_typesCharacter()
+{
+  MockEventQueue eventQueue;
+  deskflow::KeyMap keyMap;
+  buildTwoGroupKeyMap(keyMap, kLatinA, kThaiFoFan, kSharedButton);
+
+  RecordingKeyState keyState(&eventQueue, keyMap, {"en"}, false);
+  keyState.setServerKeyCodes(deskflow::KeyCodeSet::Xkb);
+  keyState.fakeKeyDown(kLatinA, 0, kXkbA, "en");
+
+  QVERIFY(!keyState.m_faked.empty());
+  QCOMPARE(keyState.m_faked.front().m_data.m_button.m_button, kSharedButton);
+}
+
+void KeyStateTests::fakeKeyDown_physicalKeysUnknownServer_typesCharacter()
+{
+  MockEventQueue eventQueue;
+  deskflow::KeyMap keyMap;
+  buildTwoGroupKeyMap(keyMap, kLatinA, kThaiFoFan, kSharedButton);
+
+  // an older server does not say which key codes it sends
+  RecordingKeyState keyState(&eventQueue, keyMap, {"en"}, false);
+  keyState.setPhysicalKeys(true);
+  keyState.fakeKeyDown(kLatinA, 0, kXkbA, "en");
+
+  QVERIFY(!keyState.m_faked.empty());
+  QCOMPARE(keyState.m_faked.front().m_data.m_button.m_button, kSharedButton);
+}
+
+void KeyStateTests::fakeKeyDown_physicalKeysUntranslatedKey_typesCharacter()
+{
+  MockEventQueue eventQueue;
+  deskflow::KeyMap keyMap;
+  buildTwoGroupKeyMap(keyMap, kLatinA, kThaiFoFan, kSharedButton);
+
+  RecordingKeyState keyState(&eventQueue, keyMap, {"en"}, false);
+  keyState.setPhysicalKeys(true);
+  keyState.setServerKeyCodes(deskflow::KeyCodeSet::Xkb);
+  keyState.fakeKeyDown(kLatinA, 0, kXkbMute, "en");
+
+  QVERIFY(!keyState.m_faked.empty());
   QCOMPARE(keyState.m_faked.front().m_data.m_button.m_button, kSharedButton);
 }
 

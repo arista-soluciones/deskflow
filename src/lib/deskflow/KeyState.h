@@ -9,6 +9,7 @@
 
 #include "deskflow/IKeyState.h"
 #include "deskflow/KeyMap.h"
+#include "deskflow/PhysicalKeys.h"
 
 //! Core key state
 /*!
@@ -77,6 +78,18 @@ public:
     return m_keys[keyButton];
   }
 
+  //! Press the server's physical keys instead of typing its characters
+  /*!
+  When enabled, a key from the server is pressed on the same physical key
+  here, so this computer's own keyboard layout decides the character (and its
+  own shortcuts, such as the one that switches the layout, work). Keys that
+  cannot be translated are typed as characters, as before.
+  */
+  void setPhysicalKeys(bool enabled);
+
+  //! Set which key codes the server sends (from kOptionServerKeyCodes)
+  void setServerKeyCodes(deskflow::KeyCodeSet keyCodes);
+
 protected:
   using Keystroke = deskflow::KeyMap::Keystroke;
 
@@ -101,6 +114,17 @@ protected:
   shadowed state.  The state may be modified.
   */
   virtual KeyModifierMask &getActiveModifiersRValue();
+
+  //! Map a server key to a local physical key
+  /*!
+  Sets \p localButton to the local key on the same physical position as the
+  server's \p serverButton, whose codes are \p serverKeyCodes, and
+  \p clientData to the data fakeKey() needs to press it. Returns \c false
+  when the key has no translation. The default supports no platform.
+  */
+  virtual bool mapPhysicalKey(
+      KeyButton serverButton, deskflow::KeyCodeSet serverKeyCodes, KeyButton &localButton, uint32_t &clientData
+  ) const;
 
   //@}
   //! @name protected accessors
@@ -182,6 +206,10 @@ private:
   // synthesize key events.  synthesize auto-repeat events count times.
   void fakeKeys(const Keystrokes &, uint32_t count);
 
+  // press the physical key for a server key, when physical keys are on.
+  // returns false if the key must be typed as a character instead.
+  bool fakePhysicalKeyDown(KeyButton serverID);
+
   // update key state to match changes to modifiers
   void updateModifierKeyState(KeyButton button, const ModifierToKeys &oldModifiers, const ModifierToKeys &newModifiers);
 
@@ -219,7 +247,14 @@ private:
   // otherwise it's the local KeyButton synthesized for the server key.
   KeyButton m_serverKeys[s_numButtons];
 
+  // true for the server keys that were pressed as physical keys
+  bool m_physicalServerKeys[s_numButtons];
+
   IEventQueue *m_events;
 
   bool m_isLangSyncEnabled;
+
+  bool m_isPhysicalKeysEnabled = false;
+  deskflow::KeyCodeSet m_serverKeyCodes = deskflow::KeyCodeSet::Unknown;
+  bool m_isUserWarnedAboutKeyCodes = false;
 };

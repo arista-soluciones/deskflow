@@ -57,6 +57,9 @@ static const OptionID kOptionDefaultLockToComputerState = OPTION_CODE("LTSS");
 static const OptionID kOptionDisableLockToComputer = OPTION_CODE("DLTS");
 static const OptionID kOptionClipboardSharing = OPTION_CODE("CLPS");
 static const OptionID kOptionClipboardSharingSize = OPTION_CODE("CLSZ");
+//! Sent by the server: which physical key codes the KeyButton of its key events carries.
+//! The value is a deskflow::KeyCodeSet. Clients that do not know the option ignore it.
+static const OptionID kOptionServerKeyCodes = OPTION_CODE("SKCS");
 //@}
 
 //! @name Computer switch corner masks

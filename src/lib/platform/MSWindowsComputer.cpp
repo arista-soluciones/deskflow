@@ -22,6 +22,8 @@
 #include "deskflow/Clipboard.h"
 #include "deskflow/DisplayException.h"
 #include "deskflow/KeyMap.h"
+#include "deskflow/OptionTypes.h"
+#include "deskflow/PhysicalKeys.h"
 #include "platform/MSWindowsClipboard.h"
 #include "platform/MSWindowsDesks.h"
 #include "platform/MSWindowsEventQueueBuffer.h"
@@ -106,6 +108,9 @@ MSWindowsComputer::MSWindowsComputer(bool isPrimary, bool useHooks, IEventQueue 
     m_keyState = new MSWindowsKeyState(
         m_desks, getEventTarget(), m_events, AppUtil::instance().getKeyboardLayoutList(), enableLangSync
     );
+    if (!m_isPrimary) {
+      m_keyState->setPhysicalKeys(Settings::value(Settings::Client::PhysicalKeys).toBool());
+    }
 
     updateComputerShape();
     m_class = createWindowClass();
@@ -396,11 +401,18 @@ void MSWindowsComputer::screensaver(bool activate)
 void MSWindowsComputer::resetOptions()
 {
   m_desks->resetOptions();
+  m_keyState->setServerKeyCodes(deskflow::KeyCodeSet::Unknown);
 }
 
 void MSWindowsComputer::setOptions(const OptionsList &options)
 {
   m_desks->setOptions(options);
+
+  for (size_t i = 0; i + 1 < options.size(); i += 2) {
+    if (options[i] == kOptionServerKeyCodes) {
+      m_keyState->setServerKeyCodes(deskflow::keyCodeSetFromValue(options[i + 1]));
+    }
+  }
 }
 
 void MSWindowsComputer::setSequenceNumber(uint32_t seqNum)
