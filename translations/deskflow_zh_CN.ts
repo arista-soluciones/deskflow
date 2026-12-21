@@ -177,6 +177,14 @@ p, li { white-space: pre-wrap; }
         <source>Clear Server History</source>
         <translation type="unfinished">清除服务器历史记录</translation>
     </message>
+    <message>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Press the same keys as on the server instead of typing the same characters. This computer&apos;s own keyboard layout decides what each key types, and its shortcut for changing the layout works from the server&apos;s keyboard. Keys this computer cannot match are still typed as characters. Needs a server that tells which keys it sends.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Use this computer&apos;s keyboard layout (send physical keys)</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>ComputerSettingsDialog</name>

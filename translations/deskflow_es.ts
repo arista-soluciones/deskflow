@@ -177,6 +177,14 @@ p, li { white-space: pre-wrap; }
         <source>Clear Server History</source>
         <translation>Borrar historial de servidores</translation>
     </message>
+    <message>
+        <source>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Press the same keys as on the server instead of typing the same characters. This computer&apos;s own keyboard layout decides what each key types, and its shortcut for changing the layout works from the server&apos;s keyboard. Keys this computer cannot match are still typed as characters. Needs a server that tells which keys it sends.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</source>
+        <translation>&lt;html&gt;&lt;head/&gt;&lt;body&gt;&lt;p&gt;Pulsa las mismas teclas que en el servidor en lugar de escribir los mismos caracteres. La distribución de teclado de este equipo decide qué escribe cada tecla, y su atajo para cambiar de distribución funciona desde el teclado del servidor. Las teclas que este equipo no puede emparejar se siguen escribiendo como caracteres. Necesita un servidor que indique qué teclas envía.&lt;/p&gt;&lt;/body&gt;&lt;/html&gt;</translation>
+    </message>
+    <message>
+        <source>Use this computer&apos;s keyboard layout (send physical keys)</source>
+        <translation>Usar la distribución de teclado de este equipo (enviar teclas físicas)</translation>
+    </message>
 </context>
 <context>
     <name>ComputerSettingsDialog</name>
