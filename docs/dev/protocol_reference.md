@@ -252,6 +252,7 @@ A modifier (modifier mask) represents the state of modifier keys (like Shift, Co
 - The @ref KeyButton of a key event is the server's own platform key code: an XKB keycode (evdev + 8) on Linux, a set 1 scan code with 0x100 for the E0 prefix on Windows, a virtual key code + 1 on macOS
 - The server says which in @ref kMsgDSetOptions, with the option `SKCS` (@ref kOptionServerKeyCodes): 1 = XKB, 2 = Windows, 3 = macOS. Clients that do not know the option ignore it
 - A client with physical keys enabled presses the same physical key instead of the @ref KeyID, and falls back to the @ref KeyID for keys it cannot translate
+- Lock keys (Caps Lock, Num Lock, Scroll Lock) are pressed too, since the client's own layout makes the characters; their repeats are dropped so that a held key toggles once
 
 ## Timing and Synchronization
 

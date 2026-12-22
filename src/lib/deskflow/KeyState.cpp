@@ -804,13 +804,15 @@ void KeyState::fakeKeyDown(KeyID id, KeyModifierMask mask, KeyButton serverID, c
     return;
   }
 
-  // ignore certain keys
-  if (isIgnoredKey(id, mask)) {
-    LOG_VERBOSE("ignored key %04x %04x", id, mask);
+  // a physical key goes through as it is, lock keys included: the client's
+  // own layout makes the character, so its lock state must follow the server's
+  if (fakePhysicalKeyDown(serverID)) {
     return;
   }
 
-  if (fakePhysicalKeyDown(serverID)) {
+  // ignore certain keys
+  if (isIgnoredKey(id, mask)) {
+    LOG_VERBOSE("ignored key %04x %04x", id, mask);
     return;
   }
 
@@ -858,6 +860,10 @@ bool KeyState::fakeKeyRepeat(KeyID id, KeyModifierMask mask, int32_t count, KeyB
 
   // a physical key repeats itself, whatever character it makes here
   if (m_physicalServerKeys[serverID]) {
+    // a held lock key must not toggle again and again
+    if (isIgnoredKey(id, mask)) {
+      return true;
+    }
     Keystrokes keys;
     keys.push_back(Keystroke(oldLocalID, true, true, m_keyClientData[oldLocalID]));
     fakeKeys(keys, count);

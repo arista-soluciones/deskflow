@@ -34,6 +34,9 @@ private Q_SLOTS:
   void fakeKeyDown_physicalKeys_pressesSamePhysicalKey();
   void fakeKeyRepeat_physicalKeys_repeatsSameKey();
   void fakeKeyUp_physicalKeys_releasesSameKey();
+  void fakeKeyDown_physicalKeys_pressesLockKeys();
+  void fakeKeyRepeat_physicalKeys_doesNotRepeatLockKeys();
+  void fakeKeyDown_physicalKeysDisabled_ignoresLockKeys();
   void fakeKeyDown_physicalKeysDisabled_typesCharacter();
   void fakeKeyDown_physicalKeysUnknownServer_typesCharacter();
   void fakeKeyDown_physicalKeysUntranslatedKey_typesCharacter();

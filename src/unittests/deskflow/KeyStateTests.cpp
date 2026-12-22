@@ -290,6 +290,68 @@ void KeyStateTests::fakeKeyDown_physicalKeys_pressesSamePhysicalKey()
   QVERIFY(keyState.isKeyDown(kWin32A));
 }
 
+void KeyStateTests::fakeKeyDown_physicalKeys_pressesLockKeys()
+{
+  MockEventQueue eventQueue;
+  deskflow::KeyMap keyMap;
+  buildTwoGroupKeyMap(keyMap, kLatinA, kThaiFoFan, kSharedButton);
+
+  RecordingKeyState keyState(&eventQueue, keyMap, {"en"}, false);
+  keyState.setPhysicalKeys(true);
+  keyState.setServerKeyCodes(deskflow::KeyCodeSet::Xkb);
+
+  // caps lock: evdev 58, xkb 66, scan code 0x3a; num lock: evdev 69, xkb 77
+  const KeyButton xkbCapsLock = 66;
+  const KeyButton xkbNumLock = 77;
+  keyState.fakeKeyDown(kKeyCapsLock, KeyModifierCapsLock, xkbCapsLock, "en");
+  QVERIFY(keyState.fakeKeyUp(xkbCapsLock));
+  keyState.fakeKeyDown(kKeyNumLock, KeyModifierNumLock, xkbNumLock, "en");
+  QVERIFY(keyState.fakeKeyUp(xkbNumLock));
+
+  QCOMPARE(keyState.m_faked.size(), size_t{4});
+  QCOMPARE(keyState.m_faked[0].m_data.m_button.m_button, KeyButton{0x3A});
+  QVERIFY(keyState.m_faked[0].m_data.m_button.m_press);
+  QCOMPARE(keyState.m_faked[1].m_data.m_button.m_button, KeyButton{0x3A});
+  QVERIFY(!keyState.m_faked[1].m_data.m_button.m_press);
+  QCOMPARE(keyState.m_faked[2].m_data.m_button.m_button, KeyButton{0x145});
+  QVERIFY(keyState.m_faked[2].m_data.m_button.m_press);
+  QCOMPARE(keyState.m_faked[3].m_data.m_button.m_button, KeyButton{0x145});
+  QVERIFY(!keyState.m_faked[3].m_data.m_button.m_press);
+}
+
+void KeyStateTests::fakeKeyRepeat_physicalKeys_doesNotRepeatLockKeys()
+{
+  MockEventQueue eventQueue;
+  deskflow::KeyMap keyMap;
+  buildTwoGroupKeyMap(keyMap, kLatinA, kThaiFoFan, kSharedButton);
+
+  RecordingKeyState keyState(&eventQueue, keyMap, {"en"}, false);
+  keyState.setPhysicalKeys(true);
+  keyState.setServerKeyCodes(deskflow::KeyCodeSet::Xkb);
+  const KeyButton xkbCapsLock = 66;
+  keyState.fakeKeyDown(kKeyCapsLock, 0, xkbCapsLock, "en");
+  keyState.m_faked.clear();
+
+  QVERIFY(keyState.fakeKeyRepeat(kKeyCapsLock, KeyModifierCapsLock, 3, xkbCapsLock, "en"));
+  keyState.fakeKeyDown(kKeyCapsLock, KeyModifierCapsLock, xkbCapsLock, "en");
+
+  QVERIFY(keyState.m_faked.empty());
+  QVERIFY(keyState.isKeyDown(0x3A));
+}
+
+void KeyStateTests::fakeKeyDown_physicalKeysDisabled_ignoresLockKeys()
+{
+  MockEventQueue eventQueue;
+  deskflow::KeyMap keyMap;
+  buildTwoGroupKeyMap(keyMap, kLatinA, kThaiFoFan, kSharedButton);
+
+  RecordingKeyState keyState(&eventQueue, keyMap, {"en"}, false);
+  keyState.setServerKeyCodes(deskflow::KeyCodeSet::Xkb);
+  keyState.fakeKeyDown(kKeyCapsLock, 0, 66, "en");
+
+  QVERIFY(keyState.m_faked.empty());
+}
+
 void KeyStateTests::fakeKeyRepeat_physicalKeys_repeatsSameKey()
 {
   MockEventQueue eventQueue;
