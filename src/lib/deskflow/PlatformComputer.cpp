@@ -88,6 +88,11 @@ void PlatformComputer::clearStaleModifiers()
   getKeyState()->clearStaleModifiers();
 }
 
+void PlatformComputer::syncLockState(KeyModifierMask mask)
+{
+  getKeyState()->syncLockState(mask);
+}
+
 std::string PlatformComputer::sidesMaskToString(uint32_t sides)
 {
   using enum DirectionMask;

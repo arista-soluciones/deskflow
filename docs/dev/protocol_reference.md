@@ -253,6 +253,7 @@ A modifier (modifier mask) represents the state of modifier keys (like Shift, Co
 - The server says which in @ref kMsgDSetOptions, with the option `SKCS` (@ref kOptionServerKeyCodes): 1 = XKB, 2 = Windows, 3 = macOS. Clients that do not know the option ignore it
 - A client with physical keys enabled presses the same physical key instead of the @ref KeyID, and falls back to the @ref KeyID for keys it cannot translate
 - Lock keys (Caps Lock, Num Lock, Scroll Lock) are pressed too, since the client's own layout makes the characters; their repeats are dropped so that a held key toggles once
+- The server's keyboard has the lights, so its lock state wins: the client turns Caps Lock and Num Lock on or off to match the toggle mask of @ref kMsgCEnter, and the modifier mask of each key down. Scroll Lock is left alone, as xkb servers do not report it as a modifier
 
 ## Timing and Synchronization
 

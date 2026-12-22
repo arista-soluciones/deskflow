@@ -61,6 +61,7 @@ public:
   int32_t pollActiveGroup() const override;
   void pollPressedKeys(KeyButtonSet &pressedKeys) const override;
   void clearStaleModifiers() override;
+  void syncLockState(KeyModifierMask mask) override;
 
   // IPlatformComputer overrides
   void enable() override = 0;

@@ -13,6 +13,26 @@
 #include <iterator>
 #include <list>
 
+namespace {
+
+struct SyncedLock
+{
+  KeyModifierMask m_mask;
+  KeyButton m_xkbButton; // evdev code + 8, translated to the local key
+  const char *m_name;
+};
+
+// in the order of KeyState's lock arrays
+const SyncedLock kSyncedLocks[] = {
+    {KeyModifierCapsLock, 66, "Caps Lock"},
+    {KeyModifierNumLock, 77, "Num Lock"},
+};
+
+// how long the lock state we pressed is trusted over the system's report
+constexpr auto kLockSettleTime = std::chrono::milliseconds(500);
+
+} // namespace
+
 static const KeyButton kButtonMask = (KeyButton)(IKeyState::s_numButtons - 1);
 
 static const KeyID s_decomposeTable[] = {
@@ -804,6 +824,11 @@ void KeyState::fakeKeyDown(KeyID id, KeyModifierMask mask, KeyButton serverID, c
     return;
   }
 
+  // before a key is typed here, the lock keys must match the server's
+  if (!isIgnoredKey(id, mask)) {
+    syncLockState(mask);
+  }
+
   // a physical key goes through as it is, lock keys included: the client's
   // own layout makes the character, so its lock state must follow the server's
   if (fakePhysicalKeyDown(serverID)) {
@@ -1124,6 +1149,16 @@ bool KeyState::fakePhysicalKeyDown(KeyButton serverID)
   }
 
   LOG_VERBOSE("physical key down: server 0x%03x -> local 0x%03x", serverID, localID);
+
+  // a lock key we press toggles its lock: note it, the system may lag
+  for (size_t i = 0; i < s_numSyncedLocks; ++i) {
+    KeyButton lockID = 0;
+    uint32_t lockData = 0;
+    if (mapPhysicalKey(kSyncedLocks[i].m_xkbButton, deskflow::KeyCodeSet::Xkb, lockID, lockData) &&
+        (lockID & kButtonMask) == localID) {
+      expectLockState(i, !lockState(i, pollActiveModifiers()));
+    }
+  }
   ++m_keys[localID];
   ++m_syntheticKeys[localID];
   m_keyClientData[localID] = clientData;
@@ -1134,6 +1169,53 @@ bool KeyState::fakePhysicalKeyDown(KeyButton serverID)
   keys.push_back(Keystroke(localID, true, false, clientData));
   fakeKeys(keys, 1);
   return true;
+}
+
+void KeyState::syncLockState(KeyModifierMask mask)
+{
+  if (!m_isPhysicalKeysEnabled || m_serverKeyCodes == deskflow::KeyCodeSet::Unknown) {
+    return;
+  }
+
+  const KeyModifierMask polled = pollActiveModifiers();
+  for (size_t i = 0; i < s_numSyncedLocks; ++i) {
+    const bool wanted = (mask & kSyncedLocks[i].m_mask) != 0;
+    if (lockState(i, polled) == wanted) {
+      continue;
+    }
+
+    KeyButton localID = 0;
+    uint32_t clientData = 0;
+    if (!mapPhysicalKey(kSyncedLocks[i].m_xkbButton, deskflow::KeyCodeSet::Xkb, localID, clientData)) {
+      continue;
+    }
+    localID &= kButtonMask;
+    if (localID == 0 || isKeyDown(localID)) {
+      // never toggle a lock whose key is being held
+      continue;
+    }
+
+    LOG_INFO("physical keys: %s %s, as on the server", kSyncedLocks[i].m_name, wanted ? "on" : "off");
+    Keystrokes keys;
+    keys.push_back(Keystroke(localID, true, false, clientData));
+    keys.push_back(Keystroke(localID, false, false, clientData));
+    fakeKeys(keys, 1);
+    expectLockState(i, wanted);
+  }
+}
+
+bool KeyState::lockState(size_t index, KeyModifierMask polled) const
+{
+  if (std::chrono::steady_clock::now() < m_lockExpectedUntil[index]) {
+    return m_lockExpected[index];
+  }
+  return (polled & kSyncedLocks[index].m_mask) != 0;
+}
+
+void KeyState::expectLockState(size_t index, bool on)
+{
+  m_lockExpected[index] = on;
+  m_lockExpectedUntil[index] = std::chrono::steady_clock::now() + kLockSettleTime;
 }
 
 void KeyState::fakeKeys(const Keystrokes &keys, uint32_t count)

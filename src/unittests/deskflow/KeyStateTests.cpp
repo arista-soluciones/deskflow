@@ -33,7 +33,7 @@ public:
   }
   KeyModifierMask pollActiveModifiers() const override
   {
-    return 0;
+    return m_polledModifiers;
   }
   bool fakeCtrlAltDel() override
   {
@@ -74,6 +74,7 @@ public:
   }
 
   int32_t m_activeGroup = 0;
+  KeyModifierMask m_polledModifiers = 0;
   std::vector<Keystroke> m_faked;
 };
 
@@ -350,6 +351,132 @@ void KeyStateTests::fakeKeyDown_physicalKeysDisabled_ignoresLockKeys()
   keyState.fakeKeyDown(kKeyCapsLock, 0, 66, "en");
 
   QVERIFY(keyState.m_faked.empty());
+}
+
+namespace {
+
+// a client with physical keys on, behind a linux server
+void enablePhysicalKeys(RecordingKeyState &keyState)
+{
+  keyState.setPhysicalKeys(true);
+  keyState.setServerKeyCodes(deskflow::KeyCodeSet::Xkb);
+}
+
+void verifyStroke(const deskflow::KeyMap::Keystroke &stroke, KeyButton button, bool press)
+{
+  QCOMPARE(stroke.m_data.m_button.m_button, button);
+  QCOMPARE(stroke.m_data.m_button.m_press, press);
+}
+
+constexpr KeyButton kWin32CapsLock = 0x3A;
+constexpr KeyButton kWin32NumLock = 0x145;
+constexpr KeyButton kXkbCapsLock = 58 + 8;
+
+} // namespace
+
+void KeyStateTests::syncLockState_physicalKeys_pressesDifferingLocks()
+{
+  MockEventQueue eventQueue;
+  deskflow::KeyMap keyMap;
+  RecordingKeyState keyState(&eventQueue, keyMap, {"en"}, false);
+  enablePhysicalKeys(keyState);
+  keyState.m_polledModifiers = KeyModifierNumLock;
+
+  // the server has caps lock on and num lock off; here it is the other way
+  keyState.syncLockState(KeyModifierCapsLock | KeyModifierShift);
+
+  QCOMPARE(keyState.m_faked.size(), size_t{4});
+  verifyStroke(keyState.m_faked[0], kWin32CapsLock, true);
+  verifyStroke(keyState.m_faked[1], kWin32CapsLock, false);
+  verifyStroke(keyState.m_faked[2], kWin32NumLock, true);
+  verifyStroke(keyState.m_faked[3], kWin32NumLock, false);
+}
+
+void KeyStateTests::syncLockState_sameState_pressesNothing()
+{
+  MockEventQueue eventQueue;
+  deskflow::KeyMap keyMap;
+  RecordingKeyState keyState(&eventQueue, keyMap, {"en"}, false);
+  enablePhysicalKeys(keyState);
+  keyState.m_polledModifiers = KeyModifierCapsLock;
+
+  keyState.syncLockState(KeyModifierCapsLock);
+
+  QVERIFY(keyState.m_faked.empty());
+}
+
+void KeyStateTests::syncLockState_trustsWhatItPressed()
+{
+  MockEventQueue eventQueue;
+  deskflow::KeyMap keyMap;
+  RecordingKeyState keyState(&eventQueue, keyMap, {"en"}, false);
+  enablePhysicalKeys(keyState);
+
+  // the system still reports caps lock off just after the fake press
+  keyState.syncLockState(KeyModifierCapsLock);
+  keyState.syncLockState(KeyModifierCapsLock);
+
+  QCOMPARE(keyState.m_faked.size(), size_t{2});
+}
+
+void KeyStateTests::syncLockState_ignoresScrollLock()
+{
+  MockEventQueue eventQueue;
+  deskflow::KeyMap keyMap;
+  RecordingKeyState keyState(&eventQueue, keyMap, {"en"}, false);
+  enablePhysicalKeys(keyState);
+  keyState.m_polledModifiers = KeyModifierScrollLock;
+
+  keyState.syncLockState(0);
+
+  QVERIFY(keyState.m_faked.empty());
+}
+
+void KeyStateTests::syncLockState_physicalKeysDisabled_pressesNothing()
+{
+  MockEventQueue eventQueue;
+  deskflow::KeyMap keyMap;
+  RecordingKeyState keyState(&eventQueue, keyMap, {"en"}, false);
+  keyState.setServerKeyCodes(deskflow::KeyCodeSet::Xkb);
+
+  keyState.syncLockState(KeyModifierCapsLock);
+
+  QVERIFY(keyState.m_faked.empty());
+}
+
+void KeyStateTests::fakeKeyDown_physicalKeys_syncsLocksFirst()
+{
+  MockEventQueue eventQueue;
+  deskflow::KeyMap keyMap;
+  buildTwoGroupKeyMap(keyMap, kLatinA, kThaiFoFan, kSharedButton);
+  RecordingKeyState keyState(&eventQueue, keyMap, {"en"}, false);
+  enablePhysicalKeys(keyState);
+
+  keyState.fakeKeyDown(kLatinA, KeyModifierCapsLock, kXkbA, "en");
+
+  QCOMPARE(keyState.m_faked.size(), size_t{3});
+  verifyStroke(keyState.m_faked[0], kWin32CapsLock, true);
+  verifyStroke(keyState.m_faked[1], kWin32CapsLock, false);
+  verifyStroke(keyState.m_faked[2], kWin32A, true);
+}
+
+void KeyStateTests::fakeKeyDown_afterForwardedLockKey_doesNotToggleAgain()
+{
+  MockEventQueue eventQueue;
+  deskflow::KeyMap keyMap;
+  buildTwoGroupKeyMap(keyMap, kLatinA, kThaiFoFan, kSharedButton);
+  RecordingKeyState keyState(&eventQueue, keyMap, {"en"}, false);
+  enablePhysicalKeys(keyState);
+
+  // caps lock pressed on the server goes through; the system lags behind
+  keyState.fakeKeyDown(kKeyCapsLock, KeyModifierCapsLock, kXkbCapsLock, "en");
+  QVERIFY(keyState.fakeKeyUp(kXkbCapsLock));
+  keyState.fakeKeyDown(kLatinA, KeyModifierCapsLock, kXkbA, "en");
+
+  QCOMPARE(keyState.m_faked.size(), size_t{3});
+  verifyStroke(keyState.m_faked[0], kWin32CapsLock, true);
+  verifyStroke(keyState.m_faked[1], kWin32CapsLock, false);
+  verifyStroke(keyState.m_faked[2], kWin32A, true);
 }
 
 void KeyStateTests::fakeKeyRepeat_physicalKeys_repeatsSameKey()

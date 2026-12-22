@@ -11,6 +11,8 @@
 #include "deskflow/KeyMap.h"
 #include "deskflow/PhysicalKeys.h"
 
+#include <chrono>
+
 //! Core key state
 /*!
 This class provides key state services.  Subclasses must implement a few
@@ -89,6 +91,14 @@ public:
 
   //! Set which key codes the server sends (from kOptionServerKeyCodes)
   void setServerKeyCodes(deskflow::KeyCodeSet keyCodes);
+
+  //! Match Caps Lock and Num Lock to the server's, when physical keys are on
+  /*!
+  The server's keyboard has the lights, so its lock state wins: this presses
+  a lock key here whenever its state differs from \p mask. Called when the
+  pointer enters this computer and before every key pressed here.
+  */
+  void syncLockState(KeyModifierMask mask) override;
 
 protected:
   using Keystroke = deskflow::KeyMap::Keystroke;
@@ -257,4 +267,20 @@ private:
   bool m_isPhysicalKeysEnabled = false;
   deskflow::KeyCodeSet m_serverKeyCodes = deskflow::KeyCodeSet::Unknown;
   bool m_isUserWarnedAboutKeyCodes = false;
+
+  // lock keys kept in step with the server's: Caps Lock and Num Lock.
+  // Scroll Lock is left out, xkb servers do not report it as a modifier.
+  static constexpr size_t s_numSyncedLocks = 2;
+
+  // the lock state this computer should have after the lock keys we pressed.
+  // the system may report the old state for a moment after a fake key
+  // press, so it is trusted until m_lockExpectedUntil.
+  bool m_lockExpected[s_numSyncedLocks] = {};
+  std::chrono::steady_clock::time_point m_lockExpectedUntil[s_numSyncedLocks] = {};
+
+  // the state of lock \p index here, from the system or from what we pressed
+  bool lockState(size_t index, KeyModifierMask polled) const;
+
+  // remember that lock \p index will be \p on after a key we pressed
+  void expectLockState(size_t index, bool on);
 };

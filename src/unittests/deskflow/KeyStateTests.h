@@ -37,6 +37,13 @@ private Q_SLOTS:
   void fakeKeyDown_physicalKeys_pressesLockKeys();
   void fakeKeyRepeat_physicalKeys_doesNotRepeatLockKeys();
   void fakeKeyDown_physicalKeysDisabled_ignoresLockKeys();
+  void syncLockState_physicalKeys_pressesDifferingLocks();
+  void syncLockState_sameState_pressesNothing();
+  void syncLockState_trustsWhatItPressed();
+  void syncLockState_ignoresScrollLock();
+  void syncLockState_physicalKeysDisabled_pressesNothing();
+  void fakeKeyDown_physicalKeys_syncsLocksFirst();
+  void fakeKeyDown_afterForwardedLockKey_doesNotToggleAgain();
   void fakeKeyDown_physicalKeysDisabled_typesCharacter();
   void fakeKeyDown_physicalKeysUnknownServer_typesCharacter();
   void fakeKeyDown_physicalKeysUntranslatedKey_typesCharacter();

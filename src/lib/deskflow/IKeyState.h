@@ -111,6 +111,17 @@ public:
     // Default implementation does nothing
   }
 
+  //! Match the lock keys to the server's
+  /*!
+  Turns Caps Lock and Num Lock on or off here so that they match \p mask,
+  the server's modifiers. Default implementation does nothing.
+  */
+  virtual void syncLockState(KeyModifierMask mask)
+  {
+    // Default implementation does nothing
+    (void)mask;
+  }
+
   //! Fake ctrl+alt+del
   /*!
   Synthesize a press of ctrl+alt+del.  Return true if processing is

@@ -443,9 +443,10 @@ void Computer::enterPrimary() const
   // do nothing
 }
 
-void Computer::enterSecondary(KeyModifierMask) const
+void Computer::enterSecondary(KeyModifierMask toggleMask) const
 {
-  // do nothing
+  // the lock keys follow the server's (when physical keys are on)
+  m_computer->syncLockState(toggleMask);
 }
 
 void Computer::leavePrimary()
