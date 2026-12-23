@@ -7,6 +7,7 @@
 
 #include "deskflow/KeyState.h"
 #include "base/Log.h"
+#include "common/VersionInfo.h"
 
 #include <algorithm>
 #include <cstring>
@@ -1169,6 +1170,19 @@ bool KeyState::fakePhysicalKeyDown(KeyButton serverID)
   keys.push_back(Keystroke(localID, true, false, clientData));
   fakeKeys(keys, 1);
   return true;
+}
+
+void KeyState::logLockState(KeyModifierMask mask) const
+{
+  const KeyModifierMask polled = pollActiveModifiers();
+  const auto onOff = [](KeyModifierMask m, KeyModifierMask bit) { return (m & bit) != 0 ? "on" : "off"; };
+  LOG_INFO(
+      "lock keys (deskflow %s, physical keys %s, server key codes %s): server Caps Lock %s, Num Lock %s; "
+      "here Caps Lock %s, Num Lock %s",
+      kDisplayVersion, m_isPhysicalKeysEnabled ? "on" : "off", deskflow::keyCodeSetName(m_serverKeyCodes),
+      onOff(mask, KeyModifierCapsLock), onOff(mask, KeyModifierNumLock), onOff(polled, KeyModifierCapsLock),
+      onOff(polled, KeyModifierNumLock)
+  );
 }
 
 void KeyState::syncLockState(KeyModifierMask mask)

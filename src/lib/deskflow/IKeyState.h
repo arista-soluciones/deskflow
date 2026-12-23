@@ -122,6 +122,13 @@ public:
     (void)mask;
   }
 
+  //! Log the lock state of the server (\p mask) and of this computer
+  virtual void logLockState(KeyModifierMask mask) const
+  {
+    // Default implementation does nothing
+    (void)mask;
+  }
+
   //! Fake ctrl+alt+del
   /*!
   Synthesize a press of ctrl+alt+del.  Return true if processing is

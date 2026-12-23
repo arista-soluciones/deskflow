@@ -93,6 +93,11 @@ void PlatformComputer::syncLockState(KeyModifierMask mask)
   getKeyState()->syncLockState(mask);
 }
 
+void PlatformComputer::logLockState(KeyModifierMask mask) const
+{
+  getKeyState()->logLockState(mask);
+}
+
 std::string PlatformComputer::sidesMaskToString(uint32_t sides)
 {
   using enum DirectionMask;

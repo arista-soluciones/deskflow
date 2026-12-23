@@ -100,6 +100,9 @@ public:
   */
   void syncLockState(KeyModifierMask mask) override;
 
+  //! Log the server's lock state and this computer's, with the version
+  void logLockState(KeyModifierMask mask) const override;
+
 protected:
   using Keystroke = deskflow::KeyMap::Keystroke;
 

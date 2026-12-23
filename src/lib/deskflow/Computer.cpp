@@ -446,6 +446,7 @@ void Computer::enterPrimary() const
 void Computer::enterSecondary(KeyModifierMask toggleMask) const
 {
   // the lock keys follow the server's (when physical keys are on)
+  m_computer->logLockState(toggleMask);
   m_computer->syncLockState(toggleMask);
 }
 
