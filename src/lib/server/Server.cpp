@@ -69,6 +69,9 @@ Server::Server(ServerConfig &config, PrimaryClient *primaryClient, deskflow::Com
 
   // install event handlers
   m_events->addHandler(EventTypes::Timer, this, [this](const auto &) { handleSwitchWaitTimeout(); });
+  m_lockState = serverLockState();
+  m_lockStateTimer = m_events->newTimer(0.2, nullptr);
+  m_events->addHandler(EventTypes::Timer, m_lockStateTimer, [this](const auto &) { handleLockStateTimer(); });
   m_events->addHandler(EventTypes::KeyStateKeyDown, m_inputFilter, [this](const auto &e) { handleKeyDownEvent(e); });
   m_events->addHandler(EventTypes::KeyStateKeyUp, m_inputFilter, [this](const auto &e) { handleKeyUpEvent(e); });
   m_events->addHandler(EventTypes::KeyStateKeyRepeat, m_inputFilter, [this](const auto &e) {
@@ -168,6 +171,8 @@ Server::~Server()
   m_events->removeHandler(PrimaryComputerFakeInputBegin, m_inputFilter);
   m_events->removeHandler(PrimaryComputerFakeInputEnd, m_inputFilter);
   m_events->removeHandler(Timer, this);
+  m_events->removeHandler(Timer, m_lockStateTimer);
+  m_events->deleteTimer(m_lockStateTimer);
   stopSwitch();
 
   try {
@@ -1083,9 +1088,40 @@ void Server::sendOptions(BaseClientProxy *client) const
   optionsList.push_back(kOptionServerKeyCodes);
   optionsList.push_back(static_cast<uint32_t>(deskflow::localKeyCodeSet()));
 
+  // and the state of the lock keys, which it may follow
+  optionsList.push_back(kOptionServerLockState);
+  optionsList.push_back(static_cast<uint32_t>(m_lockState));
+
   // send the options
   client->resetOptions();
   client->setOptions(optionsList);
+}
+
+KeyModifierMask Server::serverLockState() const
+{
+  return m_primaryClient->getToggleMask() & (KeyModifierCapsLock | KeyModifierNumLock);
+}
+
+void Server::handleLockStateTimer()
+{
+  // the server's keyboard has the lights: when a lock changes, wherever the
+  // pointer is, tell every client at once instead of waiting for it to enter
+  const KeyModifierMask lockState = serverLockState();
+  if (lockState == m_lockState) {
+    return;
+  }
+  m_lockState = lockState;
+  LOG_DEBUG(
+      "lock keys changed: Caps Lock %s, Num Lock %s", (lockState & KeyModifierCapsLock) != 0 ? "on" : "off",
+      (lockState & KeyModifierNumLock) != 0 ? "on" : "off"
+  );
+
+  const OptionsList options = {kOptionServerLockState, static_cast<uint32_t>(lockState)};
+  for (const auto &[name, client] : m_clients) {
+    if (client != m_primaryClient) {
+      client->setOptions(options);
+    }
+  }
 }
 
 void Server::processOptions()

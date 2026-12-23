@@ -60,6 +60,8 @@ static const OptionID kOptionClipboardSharingSize = OPTION_CODE("CLSZ");
 //! Sent by the server: which physical key codes the KeyButton of its key events carries.
 //! The value is a deskflow::KeyCodeSet. Clients that do not know the option ignore it.
 static const OptionID kOptionServerKeyCodes = OPTION_CODE("SKCS");
+//! The server's Caps Lock and Num Lock state (a KeyModifierMask), sent whenever it changes
+static const OptionID kOptionServerLockState = OPTION_CODE("SLCK");
 //@}
 
 //! @name Computer switch corner masks

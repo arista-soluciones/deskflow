@@ -411,6 +411,9 @@ void MSWindowsComputer::setOptions(const OptionsList &options)
   for (size_t i = 0; i + 1 < options.size(); i += 2) {
     if (options[i] == kOptionServerKeyCodes) {
       m_keyState->setServerKeyCodes(deskflow::keyCodeSetFromValue(options[i + 1]));
+    } else if (options[i] == kOptionServerLockState && !m_isPrimary) {
+      // the server's locks changed: follow them now, wherever the pointer is
+      m_keyState->syncLockState(static_cast<KeyModifierMask>(options[i + 1]));
     }
   }
 }

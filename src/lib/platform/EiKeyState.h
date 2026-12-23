@@ -12,6 +12,8 @@
 
 #include <xkbcommon/xkbcommon.h>
 
+#include <filesystem>
+
 struct xkb_context;
 struct xkb_keymap;
 struct xkb_state;
@@ -38,6 +40,9 @@ public:
   void updateLockedModifiers(xkb_mod_mask_t lockedMods);
   void clearStaleModifiers() override;
 
+  //! Read the lock state from the keyboard lights in \p path (default /sys/class/leds)
+  void setLightsPath(const std::filesystem::path &path);
+
 protected:
   // KeyState overrides
   void getKeyMap(KeyMap &keyMap) override;
@@ -52,6 +57,8 @@ private:
   xkb_context *m_xkb = nullptr;
   xkb_keymap *m_xkbKeymap = nullptr;
   xkb_state *m_xkbState = nullptr;
+
+  std::filesystem::path m_lightsPath = "/sys/class/leds";
 };
 
 } // namespace deskflow

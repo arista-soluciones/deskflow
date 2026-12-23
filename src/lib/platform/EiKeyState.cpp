@@ -14,6 +14,8 @@
 #include "platform/XDGKeyUtil.h"
 
 #include <cstddef>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <unistd.h>
 
@@ -95,11 +97,56 @@ bool EiKeyState::fakeCtrlAltDel()
   return false;
 }
 
+namespace {
+
+// The lock state as the keyboard lights show it, from /sys/class/leds: the
+// compositor drives the lights, also for keys captured while the pointer is on
+// a client, whereas our own xkb state misses the locks changed on this computer.
+// Returns false when there is no keyboard light to read.
+bool lockStateFromLights(const std::filesystem::path &path, KeyModifierMask &locks)
+{
+  std::error_code error;
+  std::filesystem::directory_iterator leds(path, error);
+  if (error) {
+    return false;
+  }
+
+  bool found = false;
+  locks = 0;
+  for (const auto &led : leds) {
+    const auto name = led.path().filename().string();
+    KeyModifierMask bit = 0;
+    if (name.ends_with("::capslock")) {
+      bit = KeyModifierCapsLock;
+    } else if (name.ends_with("::numlock")) {
+      bit = KeyModifierNumLock;
+    } else {
+      continue;
+    }
+    std::ifstream brightness(led.path() / "brightness");
+    int value = 0;
+    if (brightness >> value) {
+      found = true;
+      if (value > 0) {
+        locks |= bit;
+      }
+    }
+  }
+  return found;
+}
+
+} // namespace
+
 KeyModifierMask EiKeyState::pollActiveModifiers() const
 {
   const auto effectiveMask = xkb_state_serialize_mods(m_xkbState, XKB_STATE_MODS_EFFECTIVE);
   const auto lockedMask = xkb_state_serialize_mods(m_xkbState, XKB_STATE_MODS_LOCKED);
-  return convertModMask(effectiveMask) | convertModMask(lockedMask, true);
+  KeyModifierMask mask = convertModMask(effectiveMask) | convertModMask(lockedMask, true);
+
+  if (KeyModifierMask lights = 0; lockStateFromLights(m_lightsPath, lights)) {
+    mask = (mask & ~(KeyModifierCapsLock | KeyModifierNumLock)) | lights;
+  }
+  return mask;
 }
 
 std::int32_t EiKeyState::pollActiveGroup() const
@@ -357,6 +404,11 @@ void EiKeyState::updateLockedModifiers(xkb_mod_mask_t lockedMods)
   xkb_state_update_mask(
       m_xkbState, depressedMods, latchedMods, lockedMods, depressedLayout, latchedLayout, lockedLayout
   );
+}
+
+void EiKeyState::setLightsPath(const std::filesystem::path &path)
+{
+  m_lightsPath = path;
 }
 
 void EiKeyState::clearStaleModifiers()

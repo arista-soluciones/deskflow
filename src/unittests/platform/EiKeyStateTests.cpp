@@ -12,6 +12,9 @@
 #include "platform/EiKeyState.h"
 
 #include <QByteArray>
+#include <QDir>
+#include <QFile>
+#include <QTemporaryDir>
 #include <QTemporaryFile>
 
 #include <cstdint>
@@ -81,6 +84,7 @@ void EiKeyStateTests::clearStaleModifiers_shiftDownAndNumLockOn_shiftClearedAndN
   TestAppUtil appUtil;
   EventQueue eventQueue;
   deskflow::EiKeyState keyState(nullptr, &eventQueue);
+  keyState.setLightsPath("/nonexistent");
 
   QTemporaryFile keymapFile;
   QVERIFY(keymapFile.open());
@@ -110,6 +114,7 @@ void EiKeyStateTests::updateLockedModifiers_compositorLockState_numLockFollowsCo
   TestAppUtil appUtil;
   EventQueue eventQueue;
   deskflow::EiKeyState keyState(nullptr, &eventQueue);
+  keyState.setLightsPath("/nonexistent");
 
   QTemporaryFile keymapFile;
   QVERIFY(keymapFile.open());
@@ -135,3 +140,50 @@ void EiKeyStateTests::updateLockedModifiers_compositorLockState_numLockFollowsCo
 }
 
 QTEST_MAIN(EiKeyStateTests)
+
+namespace {
+void writeLight(const QString &dir, const QString &name, int brightness)
+{
+  QVERIFY(QDir(dir).mkpath(name));
+  QFile file(dir + "/" + name + "/brightness");
+  QVERIFY(file.open(QIODevice::WriteOnly));
+  file.write(QByteArray::number(brightness) + "\n");
+}
+} // namespace
+
+void EiKeyStateTests::pollActiveModifiers_keyboardLights_locksFollowLights()
+{
+  // Real modifier Mod2 is index 4 (Shift, Lock, Control, Mod1, Mod2, ...).
+  constexpr std::uint32_t xkbMod2Mask = 1 << 4;
+
+  TestAppUtil appUtil;
+  EventQueue eventQueue;
+  deskflow::EiKeyState keyState(nullptr, &eventQueue);
+
+  QTemporaryFile keymapFile;
+  QVERIFY(keymapFile.open());
+  const QByteArray keymapData = QByteArray::fromRawData(TestKeymap, sizeof(TestKeymap) - 1);
+  QCOMPARE(keymapFile.write(keymapData), keymapData.size());
+  QVERIFY(keymapFile.flush());
+  keyState.init(keymapFile.handle(), keymapFile.size());
+
+  // our xkb state says num lock on, the lights say caps lock on and num lock off
+  keyState.updateLockedModifiers(xkbMod2Mask);
+  QTemporaryDir lights;
+  QVERIFY(lights.isValid());
+  writeLight(lights.path(), "input3::capslock", 1);
+  writeLight(lights.path(), "input3::numlock", 0);
+  writeLight(lights.path(), "input3::scrolllock", 1);
+  writeLight(lights.path(), "enp4s0-0::lan", 1);
+  keyState.setLightsPath(lights.path().toStdString());
+  keyState.updateXkbState(LeftShiftKeycode, true);
+
+  const auto mask = keyState.pollActiveModifiers();
+  QVERIFY((mask & KeyModifierCapsLock) != 0);
+  QVERIFY((mask & KeyModifierNumLock) == 0);
+  QVERIFY((mask & KeyModifierShift) != 0);
+
+  // any keyboard with its light on counts
+  writeLight(lights.path(), "input7::numlock", 1);
+  QVERIFY((keyState.pollActiveModifiers() & KeyModifierNumLock) != 0);
+}

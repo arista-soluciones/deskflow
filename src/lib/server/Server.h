@@ -317,6 +317,8 @@ private:
   void handleMotionSecondaryEvent(const Event &event);
   void handleWheelEvent(const Event &event);
   void handleSwitchWaitTimeout();
+  void handleLockStateTimer();
+  KeyModifierMask serverLockState() const;
   void handleClientDisconnected(BaseClientProxy *client);
   void handleClientCloseTimeout(BaseClientProxy *client);
   void handleSwitchToComputerEvent(const Event &event);
@@ -392,6 +394,10 @@ private:
   BaseClientProxy *m_switchComputer = nullptr;
   double m_switchWaitDelay = 0.0;
   EventQueueTimer *m_switchWaitTimer = nullptr;
+
+  // checks the lock keys, so that clients follow them wherever the pointer is
+  EventQueueTimer *m_lockStateTimer = nullptr;
+  KeyModifierMask m_lockState = 0;
 
   // delay for double-tap computer switching
   double m_switchTwoTapDelay = 0.0;
