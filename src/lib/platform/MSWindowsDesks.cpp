@@ -623,8 +623,12 @@ void MSWindowsDesks::deskLeave(Desk *desk, HKL keyLayout)
       }
     }
   } else {
-    // move hider window under the cursor center, raise, and show it
-    SetWindowPos(desk->m_window, HWND_TOP, m_xCenter, m_yCenter, 1, 1, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    // move hider window under the cursor center, raise, and show it. it must
+    // be topmost: its blank cursor only hides the real one while no other
+    // window is above it, and a window kept on top would show the cursor in
+    // the middle of the screen. deskEnter sends it to the bottom, which also
+    // drops the topmost state.
+    SetWindowPos(desk->m_window, HWND_TOPMOST, m_xCenter, m_yCenter, 1, 1, SWP_NOACTIVATE | SWP_SHOWWINDOW);
 
     // watch for mouse motion.  if we see any then we hide the
     // hider window so the user can use the physically attached
