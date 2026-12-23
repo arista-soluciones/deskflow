@@ -139,6 +139,13 @@ protected:
       KeyButton serverButton, deskflow::KeyCodeSet serverKeyCodes, KeyButton &localButton, uint32_t &clientData
   ) const;
 
+  //! Get the lock state (Caps Lock, Num Lock) of the window with the focus
+  /*!
+  Used to keep the locks in step with the server's. The default asks
+  pollActiveModifiers().
+  */
+  virtual KeyModifierMask pollLockState() const;
+
   //@}
   //! @name protected accessors
   //@{

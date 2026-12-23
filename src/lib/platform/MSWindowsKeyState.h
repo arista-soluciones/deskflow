@@ -135,6 +135,7 @@ public:
   bool fakeKeyRepeat(KeyID id, KeyModifierMask mask, int32_t count, KeyButton button, const std::string &lang) override;
   bool fakeCtrlAltDel() override;
   KeyModifierMask pollActiveModifiers() const override;
+  KeyModifierMask pollLockState() const override;
   int32_t pollActiveGroup() const override;
   void pollPressedKeys(KeyButtonSet &pressedKeys) const override;
 
@@ -224,6 +225,10 @@ private:
       UINT wVirtKey, UINT wScanCode, PBYTE lpKeyState, LPWSTR pwszBuff, int cchBuff, UINT wFlags, HKL dwhkl
   );
   ToUnicodeEx_t m_ToUnicodeEx;
+
+  // the last thread and foreground lock states that differed, for the logs
+  mutable KeyModifierMask m_lastLoggedThreadLocks = 0;
+  mutable KeyModifierMask m_lastLoggedForegroundLocks = 0;
 
   static const KeyID s_virtualKey[];
 };

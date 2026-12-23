@@ -823,6 +823,52 @@ KeyModifierMask MSWindowsKeyState::pollActiveModifiers() const
   return state;
 }
 
+namespace {
+
+KeyModifierMask locksOfThisThread()
+{
+  KeyModifierMask locks = 0;
+  if ((GetKeyState(VK_CAPITAL) & 0x01) != 0) {
+    locks |= KeyModifierCapsLock;
+  }
+  if ((GetKeyState(VK_NUMLOCK) & 0x01) != 0) {
+    locks |= KeyModifierNumLock;
+  }
+  return locks;
+}
+
+} // namespace
+
+KeyModifierMask MSWindowsKeyState::pollLockState() const
+{
+  // GetKeyState() only knows the input this thread has read, and this thread
+  // reads none: its idea of the locks can be stale. The state that counts is
+  // the one of the window with the focus, so read it from that thread's input.
+  const KeyModifierMask threadLocks = locksOfThisThread();
+  const HWND foreground = GetForegroundWindow();
+  const DWORD foregroundThread = foreground != nullptr ? GetWindowThreadProcessId(foreground, nullptr) : 0;
+  const DWORD thisThread = GetCurrentThreadId();
+  if (foregroundThread == 0 || foregroundThread == thisThread ||
+      !AttachThreadInput(thisThread, foregroundThread, TRUE)) {
+    return threadLocks;
+  }
+  const KeyModifierMask foregroundLocks = locksOfThisThread();
+  AttachThreadInput(thisThread, foregroundThread, FALSE);
+
+  if (foregroundLocks != threadLocks &&
+      (foregroundLocks != m_lastLoggedForegroundLocks || threadLocks != m_lastLoggedThreadLocks)) {
+    LOG_INFO(
+        "lock keys: this thread sees Caps Lock %s, Num Lock %s; the window with the focus sees Caps Lock %s, "
+        "Num Lock %s",
+        (threadLocks & KeyModifierCapsLock) ? "on" : "off", (threadLocks & KeyModifierNumLock) ? "on" : "off",
+        (foregroundLocks & KeyModifierCapsLock) ? "on" : "off", (foregroundLocks & KeyModifierNumLock) ? "on" : "off"
+    );
+    m_lastLoggedThreadLocks = threadLocks;
+    m_lastLoggedForegroundLocks = foregroundLocks;
+  }
+  return foregroundLocks;
+}
+
 int32_t MSWindowsKeyState::pollActiveGroup() const
 {
   // determine the thread that'll receive this event

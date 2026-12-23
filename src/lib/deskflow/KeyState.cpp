@@ -1157,7 +1157,8 @@ bool KeyState::fakePhysicalKeyDown(KeyButton serverID)
     uint32_t lockData = 0;
     if (mapPhysicalKey(kSyncedLocks[i].m_xkbButton, deskflow::KeyCodeSet::Xkb, lockID, lockData) &&
         (lockID & kButtonMask) == localID) {
-      expectLockState(i, !lockState(i, pollActiveModifiers()));
+      LOG_INFO("physical keys: %s pressed on the server", kSyncedLocks[i].m_name);
+      expectLockState(i, !lockState(i, pollLockState()));
     }
   }
   ++m_keys[localID];
@@ -1172,9 +1173,14 @@ bool KeyState::fakePhysicalKeyDown(KeyButton serverID)
   return true;
 }
 
+KeyModifierMask KeyState::pollLockState() const
+{
+  return pollActiveModifiers();
+}
+
 void KeyState::logLockState(KeyModifierMask mask) const
 {
-  const KeyModifierMask polled = pollActiveModifiers();
+  const KeyModifierMask polled = pollLockState();
   const auto onOff = [](KeyModifierMask m, KeyModifierMask bit) { return (m & bit) != 0 ? "on" : "off"; };
   LOG_INFO(
       "lock keys (deskflow %s, physical keys %s, server key codes %s): server Caps Lock %s, Num Lock %s; "
@@ -1191,7 +1197,7 @@ void KeyState::syncLockState(KeyModifierMask mask)
     return;
   }
 
-  const KeyModifierMask polled = pollActiveModifiers();
+  const KeyModifierMask polled = pollLockState();
   for (size_t i = 0; i < s_numSyncedLocks; ++i) {
     const bool wanted = (mask & kSyncedLocks[i].m_mask) != 0;
     if (lockState(i, polled) == wanted) {
